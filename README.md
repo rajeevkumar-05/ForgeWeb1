@@ -1,13 +1,17 @@
 # ForgeWeb
 
+ForgeWeb is an architecture-first, full-stack application generator. A user describes a product, reviews the generated requirements and `ARCHITECTURE.md`, explicitly confirms the plan, and only then does ForgeWeb generate the customer's React frontend and typed backend. To run it, see [Quick start](#quick-start).
+
+![ForgeWeb dark animated interface](./forgeweb-preview-desktop.png)
+
 ## Build a local CRUD website
 
-Start ForgeWeb with `pnpm dev` using Node.js 22.13 or newer. Enter a project name and the fields to store. The built-in CRUD builder runs locally with Node and SQLite. Its generated websites have no package dependencies.
+Start ForgeWeb with `pnpm dev` using Node.js 22.15 or newer. Enter a project name and the fields to store. The built-in CRUD builder runs locally with Node and SQLite. Its generated websites have no package dependencies.
 
 - **One collection** — “Build an equipment tracker with asset tag (unique), description, purchase date, and price (number, min 0).”
 - **Several independent collections** — “Build a library CRUD website. Books: title, ISBN (unique), author; Members: name, email (unique), joining date.”
 
-Check the proposed fields, types, required flags, unique keys and numeric limits. Choose **Confirm requirements & generate**, then **Start live preview**. Every successful CRUD build exercises the HTTP API, invalid writes, search, update, deletion and persistence across a database reopen using disposable records. The live app starts with its own database. The Storage tab can inspect it.
+Check the proposed fields, types, required flags, unique keys and numeric limits. Choose **Confirm requirements & generate**, then **Start live preview**. Every successful CRUD build exercises the HTTP API, invalid writes, search, update, deletion and persistence across a database reopen using disposable records. The live app starts with its own database. The **Database** tab shows its saved records.
 
 This path supports single-user record management. Use text, integer, number, email or date fields. Mark optional fields with `(optional)` and numeric bounds with e.g. `(integer, min 0, max 100)`. List independent collections separately. A prompt the builder cannot map requests clarification. For a changed schema, create a new project. The ZIP includes the website, server and acceptance suite. Run `npm test` or `npm start` in the extracted folder. Demo records stay in their local database.
 
@@ -26,10 +30,6 @@ The home page's Graph section shows an actual Graphify code-only snapshot of For
 Stop the dev server, run `npm run graph:refresh` after code changes to regenerate `public/forgeweb-code-graph.json`, then run `npm run dev` again. Stopping Vite first avoids Windows/OneDrive locks on the public snapshot; failed replacement preserves the previous graph. The command uses the installed local `graphify` CLI (reviewed 0.9.97). The generator reads an allowlisted source snapshot, excludes environment files, databases, dependencies, symlinks and Git history, invokes `--code-only`, and publishes only sanitized symbol/relationship metadata. It never invokes an LLM or cloud service. The downloaded original Graphify fork matched reviewed revision `0a8cd4e1e342235fe53e881fb5d591bf0460071f`.
 
 This is a dated snapshot, not an always-on cloud graph or a proof that every line is correct. The published snapshot excludes the removed presentation scripts. CSS does not produce Graphify symbols, display coordinates are generated locally, and inferred edges/confidence scores are not validation results. The public JSON includes source paths and symbol names but no source bodies, API keys or customer records. If hosting ForgeWeb publicly, those code metadata will be visible to visitors; disable/remove the showcase before publishing if those names are confidential. Generated customer-project graphs and their storage are separate and unchanged.
-
-ForgeWeb is an architecture-first, full-stack application generator. A user describes a product, reviews the generated requirements and `ARCHITECTURE.md`, explicitly confirms the plan, and only then does ForgeWeb generate the customer's React frontend and typed backend.
-
-![ForgeWeb dark animated interface](./forgeweb-preview-desktop.png)
 
 ## Visual Code Map (generated projects)
 
@@ -84,7 +84,7 @@ The workspace history is available from a Codex-style collapsible drawer with Ne
 - Prompt-to-requirements compilation with stable requirement IDs.
 - Prompt-specific architecture covering frontend, backend, data, security, delivery, and system boundaries.
 - Product-intent extraction for commerce, inventory, scheduling, portals, and general applications, including stable product naming and domain entities.
-- Staged server-side generation: Gemini plans architecture; Groq then OpenRouter generates the React frontend; Gemini generates the contract-matched Python FastAPI backend. Optional extra Gemini credentials provide service failover.
+- Staged server-side generation. In Gemini-only mode one Gemini model writes the schema, frontend, backend, repairs and edits. In `frontend-dual-gemini-backend` mode Gemini plans the architecture and writes the contract-matched Python FastAPI backend, while Groq then OpenRouter write the React frontend. Optional extra Gemini credentials provide service failover.
 - Explicit provider failures with bounded retries. Failed AI generation is not silently replaced by a fixed local template.
 - A hard `awaiting_confirmation` gate: no source files exist before approval.
 - An **Edit prompt** action beside confirmation that returns focus to the original composer before generation.
@@ -96,7 +96,12 @@ The workspace history is available from a Codex-style collapsible drawer with Ne
 - Karpathy-derived coding discipline, gstack-informed tasks, and Ruflo-inspired planning/handoff/review rules. Ruflo swarm execution is not enabled.
 - Independent scope and traceability review.
 - Deterministic validation and a requirement-to-file evidence graph.
-- Persistent local projects, immutable version snapshots, and safe restore in an atomic JSON store.
+- Persistent local projects, immutable version snapshots, and safe restore in a local SQLite database.
+- Resumable builds: accepted files are saved as checkpoints, and a failed approved build can be resumed, reusing the saved files that still match.
+- Live preview: built-in CRUD apps run in Node; AI-generated apps run in Docker containers. The **Database** tab pages through the live app's saved records, 25 at a time, with credentials masked.
+- Renaming an application without an AI request, for example "Replace ClassTrack with StudentTrack".
+- Google Stitch designs (optional, `FORGEWEB_STITCH_ENABLED=true` with `STITCH_API_KEY`): a design stage after approval, and the design's colours, fonts and corners carried into the finished app.
+- Read-only MCP references from Google Stitch and Supabase through **My Projects → Connect MCP** ([details](./docs/MCP-CONNECTIONS.md)).
 - A real sandboxed professional application preview generated from the approved specification, with centered navigation, dashboard surfaces, and desktop/tablet/mobile controls.
 - Automatic, validated compatibility upgrades for older saved projects that predate frontend previews or the current project layout.
 - Prompt-scoped project edits that validate before creating a new version and preserve the last working version on failure.
@@ -125,18 +130,22 @@ The confirmation boundary is enforced by the backend state machine. It is not me
 
 | Area | Technology |
 |---|---|
-| Platform UI | React 19, TypeScript, Vite, Tailwind CSS |
+| Platform UI | React 19, TypeScript, Vite, Tailwind CSS, React Flow (`@xyflow/react`) for the Visual Code Map |
 | Motion | GSAP, Anime.js, Motion, Three.js/OGL |
 | Control plane | Node.js, TypeScript, native HTTP server |
-| Persistence | Atomic local JSON store |
+| Persistence | SQLite through Node's built-in `node:sqlite` |
+| Generated-app checks and live preview | Docker containers (`node:22-bookworm-slim`, `python:3.12-slim`) |
 | Validation | Node test runner, TypeScript, custom UI audit with Playwright |
 | Generated apps | React/TypeScript frontend and Python FastAPI backend artifacts linked by `shared/api-contract.json` |
 
 ## Requirements
 
-- Node.js 22.13 or newer
+- Node.js 22.15 or newer. The npm scripts pass `--use-system-ca`, which Node added in 22.15.
 - pnpm 10 or newer
-- Google Chrome only when running the optional visual UI audit
+- Docker Desktop, running, for AI-generated applications. ForgeWeb type-checks and builds their React frontend and checks their Python backend in isolated containers without network access, and **Start live preview** runs them there. Run `pnpm runtime:prepare` once (it needs internet) to fill the two dependency volumes, `forgeweb-runtime-node-deps-v1` and `forgeweb-runtime-python-deps-v1`. If Docker or a volume is missing, a build stops before any paid model request and says what to do. The built-in CRUD builder does not need Docker.
+- Python 3 on `PATH` for the local syntax checks of generated Python files. `FORGEWEB_PYTHON_EXECUTABLE` can name another Python or a launcher such as `wsl.exe -d Ubuntu --exec python3`. One test (`server/tests/bloom-backend.test.ts`) also needs `fastapi` and `httpx` installed in that Python.
+- Optional: Python 3.10 or newer with Graphify for symbol data (see [Enabling Graphify symbols](#enabling-graphify-symbols-optional-prerequisite)).
+- Optional: Playwright and Google Chrome for the visual UI audit (see [Commands](#commands)).
 
 If pnpm is not installed:
 
@@ -167,6 +176,8 @@ FORGEWEB_GENERATION_MODE=frontend-dual-gemini-backend
 # FORGEWEB_BACKEND_PROVIDER=groq
 ```
 
+`.env.example` starts in `auto` mode: with no provider key, ForgeWeb uses the built-in CRUD builder and says so. Other values of `FORGEWEB_GENERATION_MODE` include `deterministic` (built-in builder only), `gemini` (below), `openai` (see [Direct Sol testing](#direct-sol-testing)), and `freellmapi` or `freellmapi-frontend-local-backend` for a local FreeLLMAPI gateway with an optional local Ollama backend ([guide](./docs/FREELLMAPI.md)). `.env.example` also lists the other settings, including `STITCH_API_KEY`, `FORGEWEB_PYTHON_EXECUTABLE`, `FORGEWEB_MCP_SERVERS`, `FORGEWEB_MAX_CONCURRENT_BUILDS` and `FORGEWEB_MAX_REPAIR_ATTEMPTS`.
+
 ### Gemini only (single model, paid key)
 
 The simplest AI setup uses one Gemini model for planning, the canonical schema, frontend, backend, repair and edits:
@@ -188,6 +199,7 @@ FORGEWEB_MAX_INPUT_TOKENS_PER_BUILD=600000
   3. Each frontend file and each of the five backend files is a separate request. Each request carries only its dependency signatures, not whole files.
   4. Every accepted file is saved as a checkpoint. A rejected file is corrected on its own, at most twice, with the rejection reason and its previous source.
   5. A failed build resumes from the last checkpoint without re-buying accepted files.
+  6. If the assembled application fails a check, the repair request carries the whole affected files with their related modules and the full error. The same failure gets up to three changes (`FORGEWEB_MAX_REPAIR_ATTEMPTS`); a change that leads to a different failure counts as progress, within a fixed total. A repair that breaks the source is refused before it is saved.
 - Budgets are enforced per build. Before each request the input estimate is checked against `FORGEWEB_MAX_INPUT_TOKENS_PER_BUILD`, and the request's `maxOutputTokens` (which includes thinking tokens) is clamped to the output budget that remains. Usage, thinking tokens and an estimated cost appear in the build telemetry.
 - `node --experimental-strip-types scripts/verify-gemini.ts --metadata-only` checks the key and model with free metadata calls. Without `--metadata-only` it also sends one "Return only the word OK." request.
 
@@ -197,19 +209,19 @@ The provider pipeline performs schema-constrained architecture planning before c
 
 Fallback keys are optional and do not bypass Google project quotas. OpenRouter requires sufficient credit for its configured model; a valid key does not guarantee generation quota. Do not paste credentials into chat or commit them.
 
-With `FORGEWEB_BACKEND_PROVIDER=groq`, Groq handles architecture/backend as well as its frontend stage. Each source file is requested separately with at most 800 output tokens and a process-shared 61-second request interval for the same key/model. There are no unpaced automatic network retries in this mode. Per-file activity reports waiting/received states; the combined Files view and original export structure are unchanged. Backend source is syntax-checked before composition. Truncated responses fail explicitly. This is a conservative local pacing policy, not a guarantee of provider quota: other applications or processes may share the account's limits. Builds can take 15–20 minutes or longer when queued. Large individual files and architecture JSON may exceed the small output budget and fail rather than silently losing features. Backend-only retries currently rerun generation; no resumable per-file checkpoints are implemented.
+With `FORGEWEB_BACKEND_PROVIDER=groq`, Groq handles architecture/backend as well as its frontend stage. Each source file is requested separately with at most 800 output tokens and a process-shared 61-second request interval for the same key/model. There are no unpaced automatic network retries in this mode. Per-file activity reports waiting/received states; the combined Files view and original export structure are unchanged. Backend source is syntax-checked before composition. Truncated responses fail explicitly. This is a conservative local pacing policy, not a guarantee of provider quota: other applications or processes may share the account's limits. Builds can take 15–20 minutes or longer when queued. Large individual files and architecture JSON may exceed the small output budget and fail rather than silently losing features. A retry reuses backend files that were already received and still pass the Python syntax check; when an earlier file changes, the files after it are requested again.
 
 ## Current verification and limitations
 
-Backend reliability update (2026-10-29): Gemini now requests five separate plain-source Python files at 4,096 output tokens per file, validates syntax immediately and permits one syntax repair per file. It no longer uses a five-file Base64 bundle. FORGEWEB_BACKEND_PROVIDER=gemini selects enabled Gemini slots followed by Groq; FORGEWEB_GROQ_FILE_MODE=true preserves Groq's existing paced source generation. FORGEWEB_GEMINI_DISABLED_SLOTS=3 skips slot 3 without deleting its key (this machine's slot 3 was confirmed ineligible for the Gemini free tier). Set disabled slots according to your own account, not blindly. Local test count: 117, with type/build checks passing. The new full pipeline has not been live-generated in this update; no end-to-end runtime or speed guarantee is implied.
+Backend generation (updated 2026-12-25): Gemini requests the five Python backend files separately as plain source, at 4,096 output tokens each (in Gemini-only builds, an answer that is cut off or not valid JSON is asked for once more at 8,192), validates their syntax immediately and corrects a file at most twice. It no longer uses a five-file Base64 bundle. FORGEWEB_BACKEND_PROVIDER=gemini selects enabled Gemini slots followed by Groq; FORGEWEB_GROQ_FILE_MODE=true preserves Groq's existing paced source generation. FORGEWEB_GEMINI_DISABLED_SLOTS=3 skips slot 3 without deleting its key (this machine's slot 3 was confirmed ineligible for the Gemini free tier). Set disabled slots according to your own account, not blindly. A real paid build was run on 2026-12-22 and the failures it found were fixed. That does not guarantee that every prompt produces a working application, or how fast.
 
 In Gemini mode the files of an application are written side by side, up to `FORGEWEB_PARALLEL_REQUESTS` at a time (default 12). The canonical schema comes first. Then `frontend/src/lib/view-contract.ts` (props of the shell and every page), `api.ts` and a fixed list of class names (`server/generation/style-vocabulary.ts`) let the pages, `App.tsx`, the stylesheet, the preview and the backend be written without waiting for each other. Each file is checked against these agreements and corrected on its own. The build's token budgets are reserved per running request, so parallel requests cannot exceed them together. The Docker checks also run at the same time.
 
 A Gemini-only build that has started is not stopped by limits, overloads or lost connections. All its requests share one pause per model (`server/providers/patience.ts`): a short pause is waited out, a longer one is bridged with `FORGEWEB_GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash-lite`, `none` switches it off), and the main model is used again as soon as its pause ends. One request waits five minutes at most; after that the build stops as resumable. A request that may already have been billed is repeated twice at most. If one file stays unusable after its corrections, the build continues once from its saved files. A rejected key, missing permission, used-up prepaid credits or an exhausted build budget still stop it at once.
 
-Local Stitch update (2026-10-28): with FORGEWEB_STITCH_ENABLED=true, the existing confirmation gate now precedes a required Stitch design stage. Failure pauses for retry; it never silently skips Stitch. With the Groq backend override, backend/architecture quota fallback is now Groq -> Gemini 1 -> Gemini 2 -> Gemini 3 (user-confirmed separate projects). Frontend fallback includes all three Gemini credentials after Groq/OpenRouter. This supersedes earlier no-Gemini-backend-fallback notes below. See [Stitch integration](docs/STITCH-INTEGRATION.md) for configuration, security boundaries and test scope.
+Local Stitch update (2026-10-28): with FORGEWEB_STITCH_ENABLED=true, the existing confirmation gate now precedes a required Stitch design stage. Failure pauses for retry; it never silently skips Stitch. With the Groq backend override, backend/architecture quota fallback is now Groq -> Gemini 1 -> Gemini 2 -> Gemini 3 (user-confirmed separate projects). Frontend fallback includes all three Gemini credentials after Groq/OpenRouter. Since 2026-12-22 the design's colours, fonts and corners, also from an imported Stitch ZIP, are carried into the request for the finished app's stylesheet. See [Stitch integration](docs/STITCH-INTEGRATION.md) for configuration, security boundaries and test scope.
 
-The latest local regression run passed 79 tests, including provider failure routing, cross-origin rejection, invalid inputs, restart recovery, Python syntax export checks and a curated SQLite booking repair. These tests do not certify arbitrary generated applications as production-ready. Previously reported dependency advisories remain open; see [release audit](docs/PRODUCT-RELEASE-AUDIT.md) and [testing checklist](docs/PROVIDER-SECURITY-TESTING-2026-10-26.md).
+Test run on 2026-12-25 (Windows, Node 24): the suite has 406 tests in 66 files. 397 passed and 8 Docker container tests were skipped, because they run only with `FORGEWEB_RUN_CONTAINER_TESTS=1`. The remaining test, the curated SQLite booking repair, failed only because the Python it used had no FastAPI installed. The suite covers provider failure routing, cross-origin rejection, invalid inputs, restart recovery, Python syntax export checks and that booking repair. These tests do not certify arbitrary generated applications as production-ready. Previously reported dependency advisories remain open; see [release audit](docs/PRODUCT-RELEASE-AUDIT.md) and [testing checklist](docs/PROVIDER-SECURITY-TESTING-2026-10-26.md).
 
 The Files tab presents one combined Frontend entry and one Backend entry while preserving actual files in exports. The embedded preview is sandboxed and offline: it is not a running Python backend, and demo interactions must not be mistaken for durable customer transactions. Run and test an exported backend before accepting customer data.
 
@@ -228,15 +240,15 @@ Ruflo-inspired rules are sent to all providers, but its CLI/MCP runtime is not a
 ## Quick start
 
 ```powershell
-git clone https://github.com/rajeevkumar-05/ForgeWeb.git
-cd ForgeWeb
+git clone https://github.com/rajeevkumar-05/ForgeWeb1.git
+cd ForgeWeb1
 pnpm install
 pnpm dev
 ```
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 
-`pnpm dev` starts both the Vite frontend and the local ForgeWeb API. A second terminal is not required.
+`pnpm dev` starts both the Vite frontend and the local ForgeWeb API. A second terminal is not required. Without `.env.local`, ForgeWeb runs in `auto` mode and uses the built-in CRUD builder until a provider key is added (see [Prompt-specific AI generation](#prompt-specific-ai-generation)). For AI-generated applications, start Docker Desktop and run `pnpm runtime:prepare` once (see [Requirements](#requirements)).
 
 ## How to use it
 
@@ -245,11 +257,11 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 3. Review the generated requirements, architecture summary, capability sources, and `ARCHITECTURE.md`.
 4. Select **Edit prompt** to revise the original request, or **Confirm requirements & generate** to approve it.
 5. Watch frontend generation, backend generation, review, validation, and graph synchronization complete.
-6. Switch between **Files**, **Preview**, **Database**, and **Versions**. Select any generated file to inspect and copy its complete stored source.
-7. Use **Edit with AI** for a scoped change, restore any prior version, or validate and create a ZIP.
+6. Switch between **Files**, **Visual Code Map**, **Preview**, **Database**, and **Versions**. Select any generated file to inspect and copy its complete stored source.
+7. Use **Edit with AI** for a scoped change, restore any prior version, or validate and create a ZIP. A request that only renames the application, such as "Replace ClassTrack with StudentTrack", is applied without an AI request.
 8. Reload the page and use **My Projects** to reopen the persisted workspace.
 
-Local state is stored at `.forgeweb-data/forgeweb.json`. The directory is ignored by Git.
+Local state is stored in SQLite at `.forgeweb-data/forgeweb.sqlite3`; set `FORGEWEB_DATA_DIR` to use another folder. An older `forgeweb.json` is imported on first start, and a copy is kept as `forgeweb.json.pre-sqlite-backup`. The directory is ignored by Git.
 
 ## Commands
 
@@ -257,12 +269,14 @@ Local state is stored at `.forgeweb-data/forgeweb.json`. The directory is ignore
 |---|---|
 | `pnpm dev` | Start the frontend and embedded development API at `127.0.0.1:5173` |
 | `pnpm typecheck` | Type-check the frontend and server |
-| `pnpm test` | Run workflow, policy, persistence, and HTTP tests |
+| `pnpm test` | Run the test suite in `server/tests`; Docker container tests run only with `FORGEWEB_RUN_CONTAINER_TESTS=1` |
 | `pnpm build` | Build the production frontend and compiled API |
 | `pnpm preview` | Preview the production frontend build |
-| `pnpm dev:api` | Run only the TypeScript API on port `8787` |
+| `pnpm dev:api` | Run only the TypeScript API on port `8787` (change with `FORGEWEB_API_PORT`) |
 | `pnpm build:api` | Compile only the server into `dist-server` |
 | `pnpm start:api` | Run the compiled API |
+| `pnpm runtime:prepare` | Fill the Docker dependency volumes used to check and preview generated apps (once, needs internet) |
+| `pnpm graph:refresh` | Regenerate `public/forgeweb-code-graph.json` with the local Graphify CLI |
 | `node scripts/ui-audit.cjs` | Run responsive, accessibility, interaction, motion, and WebGL browser checks |
 
 Recommended verification before committing:
@@ -279,17 +293,25 @@ Optional full browser audit, after starting `pnpm dev`:
 node scripts/ui-audit.cjs
 ```
 
+The audit needs Playwright and Google Chrome; Playwright is not in `package.json`. `scripts/ui-audit.cjs` and `scripts/capture-preview.cjs` currently load Playwright from a fixed path on another computer (`C:/Users/sachi/...`, line 2), so point that `require` at your own Playwright installation before running them.
+
 ## HTTP API
 
 | Method | Route | Purpose |
 |---|---|---|
 | `GET` | `/api/health` | Control-plane readiness and active generation provider |
+| `GET` | `/api/storage` | ForgeWeb's own storage engine, location, and table counts |
 | `POST` | `/api/builds` | Create requirements and architecture from `{ "prompt": "..." }` |
 | `GET` | `/api/builds/:buildId` | Read build stage, proposal, evidence, and events |
 | `POST` | `/api/builds/:buildId/confirm` | Approve the proposal and begin source generation |
 | `GET` | `/api/builds/:buildId/events` | Stream auditable progress through server-sent events |
+| `GET` | `/api/builds/:buildId/checkpoints` | Files saved so far and what a resume would do |
+| `POST` | `/api/builds/:buildId/retry` | Resume a failed approved build from its checkpoints, or re-plan a failed proposal |
+| `POST` | `/api/builds/:buildId/partial-preview` | Compile a preview from the frontend files written so far |
+| `POST` | `/api/builds/:buildId/stitch-zip` | Import a Stitch design export (`application/zip`, up to 8 MiB) |
 | `GET` | `/api/projects` | List persisted projects |
 | `GET` | `/api/projects/:projectId` | Read project, specification, generated files, and graph |
+| `DELETE` | `/api/projects/:projectId` | Stop its live preview and delete the project (refused while a build runs) |
 | `GET` | `/api/projects/:projectId/workspace` | Read current version, source, version history, and generated database information |
 | `GET` | `/api/projects/:projectId/code-map?versionId=` | Version-specific Visual Code Map: relative source paths, layers, extracted symbols and static relationships (no source bodies) |
 | `GET` | `/api/projects/:projectId/preview` | Render the current stored preview with restrictive isolation headers |
@@ -297,6 +319,12 @@ node scripts/ui-audit.cjs
 | `POST` | `/api/projects/:projectId/versions/:versionId/restore` | Restore a validated version |
 | `POST` | `/api/projects/:projectId/export/validate` | Validate the current version and return its export summary |
 | `POST` | `/api/projects/:projectId/export` | Download a real ZIP of the current version |
+| `GET` `POST` `DELETE` | `/api/projects/:projectId/runtime` | Live preview status, start with `{ "versionId": "..." }`, and stop |
+| `POST` | `/api/projects/:projectId/runtime/validate` | Re-run the build checks for a version, `{ "versionId": "..." }` |
+| `GET` | `/api/projects/:projectId/storage?collection=&offset=` | Saved records of the live app, 25 per page, credentials masked |
+| `GET` | `/api/mcp` | List read-only MCP connections |
+| `POST` | `/api/mcp/:server/connect`, `/read`, `/select` | Connect, read a reference, or choose it for new builds |
+| `DELETE` | `/api/mcp/:server` | Disconnect an MCP server |
 
 Example:
 
@@ -327,9 +355,13 @@ server/                      Local generation control plane
   zip.ts                     Dependency-free ZIP writer for stored project files
   policy.ts                  Bounded engineering-agent policy
   app.ts                     HTTP routes and SSE
-  store.ts                   Atomic persistence
+  store.ts                   SQLite persistence (.forgeweb-data/forgeweb.sqlite3)
+  crud/                      Built-in CRUD builder: field planning and application
+  project-runtime.ts         Live preview and isolated Docker checks
+  mcp-connections.ts         Read-only MCP references (Stitch, Supabase)
   tests/                     Workflow and API tests
 docs/                        PRD, architecture, ADRs, and implementation plan
+resources/crud/              Engine, page and acceptance checks of generated CRUD websites
 scripts/ui-audit.cjs         Multi-viewport browser and generated-app verification
 scripts/commerce-preview-fixture.ts  Isolated approved commerce build for visual tests
 public/                      Logo and static assets
@@ -351,11 +383,12 @@ Production identity, external model providers, isolated build workers, PostgreSQ
 - [Implementation plan](./docs/IMPLEMENTATION_PLAN.md)
 - [Project workspace implementation plan](./docs/PROJECT_WORKSPACE_IMPLEMENTATION_PLAN.md)
 - [Architecture decisions and operating model](./docs/README.md)
+- [Stitch integration](./docs/STITCH-INTEGRATION.md)
+- [Read-only MCP connections](./docs/MCP-CONNECTIONS.md)
+- [Local FreeLLMAPI connection](./docs/FREELLMAPI.md)
 - [Third-party notices](./THIRD_PARTY_NOTICES.md)
 
-## Security note
-
-### Direct Sol testing
+## Direct Sol testing
 
 Sol frontend generation is page-by-page: shared API/styles/shell, one source file per approved page, App/navigation, entrypoint, interaction notes and a separate concise static preview. Each validated file is checkpointed and read back before the next request. Retry reuses intact, matching checkpoints and starts at the failed file; changed policy/brief/dependency bodies invalidate the affected checkpoints. A cache write that is unsafe or cannot be verified stops generation instead of silently proceeding. Final whole-project source checks and isolated compilation remain mandatory. The static preview is not proof that a live backend works. This flow has offline recovery tests; it has not yet completed the live café build.
 
@@ -363,10 +396,14 @@ Set `FORGEWEB_GENERATION_MODE=openai` and server-side `OPENAI_API_KEY` in `.env.
 
 The default local test allowance is **$1 cumulative**, not $1 per project or server restart. An explicitly approved extension can be set server-side with `FORGEWEB_OPENAI_TEST_LIMIT_USD` (maximum $2); changing it must not reset the ledger. The TaskNest continuation was approved for exactly $1 additional, giving a cumulative cap of $1.841931. Its SQLite ledger is `<FORGEWEB_DATA_DIR>/openai-test-budget.sqlite3` (default `.forgeweb-data`). Requests reserve an upper-bound cost before sending; uncertain responses retain their reservation. A budget error stops generation before another request that cannot fit. Accounting conservatively prices all input at the documented cache-write rate, so it is not the provider invoice. Do not remove or reset the ledger to resume spending without fresh approval. Provider-side billing protections are still required; this ledger does not cover other programs or services.
 
-### Edit, export and preview safeguards
+## Edit, export and preview safeguards
 
 Configured generation providers now support bounded source patches for AI edits. Changes are saved as a new version only after source validation and isolated React compilation succeed. Invalid, ambiguous or unsupported patches leave the previous version intact. Without a configured editor, the UI explicitly offers styling-only edits. Passing these checks does not prove every requested behavior; review and exercise the resulting application.
 
+A request that only renames the application changes the shown name everywhere at once without an AI request; identifiers, packages, paths and tested answers stay as they are. The page title in `index.html` may change, and the rename is checked and can be restored like any other edit. When the AI refuses a change, it is asked again with the reason instead of ending the edit after one try.
+
 Export checks the selected version and its recorded validation evidence against the exact source snapshot placed in the ZIP. Export never auto-upgrades a failed version. Preview cleanup retains failed sessions for retry, reports incomplete cleanup, and preserves application SQLite volumes across restarts.
+
+## Security note
 
 ForgeWeb is an active prototype. The local control plane demonstrates the workflow and trust boundaries, but generated output must still be reviewed before production deployment. Never commit real provider credentials or private user data.
